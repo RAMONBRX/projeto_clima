@@ -4,6 +4,10 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Previsao do Tempo</title>
+    <link
+      rel="stylesheet"
+      href="https://cdnjs.cloudflare.com/ajax/libs/weather-icons/2.0.10/css/weather-icons.min.css"
+    />
     <link rel="stylesheet" href="assets/css/style.css" />
   </head>
   <body>
@@ -25,6 +29,11 @@
 
       <section id="result" class="result hidden" aria-live="polite">
         <h2 id="city-name"></h2>
+        <p id="query-datetime" class="query-datetime"></p>
+        <p class="weather-line">
+          <i id="weather-icon" class="wi" aria-hidden="true"></i>
+          <span id="weather-description">-</span>
+        </p>
         <p>Temperatura atual: <strong><span id="temperature">--</span> C</strong></p>
       </section>
     </main>
