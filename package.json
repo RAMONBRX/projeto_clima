@@ -1,0 +1,28 @@
+{
+  "name": "projeto_clima",
+  "version": "1.0.0",
+  "description": "Aplicativo de previsao do tempo desenvolvido com HTML, CSS e JavaScript puro.",
+  "main": "index.js",
+  "directories": {
+    "doc": "docs"
+  },
+  "scripts": {
+    "test": "jest --runInBand --testPathIgnorePatterns=tests/e2e",
+    "test:e2e": "jest --runInBand tests/e2e/api.e2e.test.js"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/RAMONBRX/projeto_clima.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/RAMONBRX/projeto_clima/issues"
+  },
+  "homepage": "https://github.com/RAMONBRX/projeto_clima#readme",
+  "devDependencies": {
+    "jest": "^30.3.0"
+  }
+}

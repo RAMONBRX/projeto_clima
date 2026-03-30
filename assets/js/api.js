@@ -1,16 +1,31 @@
-const form = document.getElementById("weather-form");
-const cityInput = document.getElementById("city-input");
-const statusText = document.getElementById("status");
-const resultSection = document.getElementById("result");
-const cityName = document.getElementById("city-name");
-const queryDatetime = document.getElementById("query-datetime");
-const weatherDescription = document.getElementById("weather-description");
-const weatherIcon = document.getElementById("weather-icon");
-const temperature = document.getElementById("temperature");
+const hasDocument = typeof document !== "undefined";
+
+const form = hasDocument ? document.getElementById("weather-form") : null;
+const cityInput = hasDocument ? document.getElementById("city-input") : null;
+const statusText = hasDocument ? document.getElementById("status") : null;
+const resultSection = hasDocument ? document.getElementById("result") : null;
+const cityName = hasDocument ? document.getElementById("city-name") : null;
+const queryDatetime = hasDocument ? document.getElementById("query-datetime") : null;
+const weatherDescription = hasDocument ? document.getElementById("weather-description") : null;
+const weatherIcon = hasDocument ? document.getElementById("weather-icon") : null;
+const temperature = hasDocument ? document.getElementById("temperature") : null;
 
 function setStatus(message, type = "") {
+  if (!statusText) {
+    return;
+  }
+
   statusText.textContent = message;
   statusText.className = `status ${type}`.trim();
+}
+
+function validateCityInput(city) {
+  const normalized = (city || "").trim();
+  if (!normalized) {
+    throw new Error("Digite uma cidade valida.");
+  }
+
+  return normalized;
 }
 
 function codeToDescription(code) {
@@ -93,18 +108,35 @@ function formatFullDate(date = new Date()) {
 }
 
 function applyThemeByHour(isDay) {
+  if (!hasDocument) {
+    return;
+  }
+
   document.body.classList.remove("day-theme", "night-theme");
   document.body.classList.add(isDay ? "day-theme" : "night-theme");
 }
 
-async function getCoordinatesByCity(city) {
-  const geocodingUrl = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(city)}&count=1&language=pt&format=json`;
+function toNetworkErrorMessage(error, fallbackMessage) {
+  if (error && error.name === "AbortError") {
+    return "Tempo limite da requisicao excedido.";
+  }
+
+  return fallbackMessage;
+}
+
+async function getCoordinatesByCity(city, httpClient = fetch) {
+  const normalizedCity = validateCityInput(city);
+  const geocodingUrl = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(normalizedCity)}&count=1&language=pt&format=json`;
   let response;
 
   try {
-    response = await fetch(geocodingUrl);
-  } catch {
-    throw new Error("Erro de rede ao consultar geocodificacao.");
+    response = await httpClient(geocodingUrl);
+  } catch (error) {
+    throw new Error(toNetworkErrorMessage(error, "Erro de rede ao consultar geocodificacao."));
+  }
+
+  if (response.status === 429) {
+    throw new Error("Limite de requisicoes da API excedido.");
   }
 
   if (!response.ok) {
@@ -124,6 +156,11 @@ async function getCoordinatesByCity(city) {
   }
 
   const place = data.results[0];
+
+  if (typeof place.latitude !== "number" || typeof place.longitude !== "number") {
+    throw new Error("Resposta invalida da API de geocodificacao.");
+  }
+
   return {
     latitude: place.latitude,
     longitude: place.longitude,
@@ -131,14 +168,18 @@ async function getCoordinatesByCity(city) {
   };
 }
 
-async function getCurrentTemperature(latitude, longitude) {
+async function getCurrentTemperature(latitude, longitude, httpClient = fetch) {
   const forecastUrl = `https://api.open-meteo.com/v1/forecast?latitude=${latitude}&longitude=${longitude}&current=temperature_2m,weather_code,is_day`;
   let response;
 
   try {
-    response = await fetch(forecastUrl);
-  } catch {
-    throw new Error("Erro de rede ao consultar previsao.");
+    response = await httpClient(forecastUrl);
+  } catch (error) {
+    throw new Error(toNetworkErrorMessage(error, "Erro de rede ao consultar previsao."));
+  }
+
+  if (response.status === 429) {
+    throw new Error("Limite de requisicoes da API excedido.");
   }
 
   if (!response.ok) {
@@ -168,38 +209,69 @@ async function getCurrentTemperature(latitude, longitude) {
   };
 }
 
+async function fetchWeatherData(city, httpClient = fetch) {
+  const place = await getCoordinatesByCity(city, httpClient);
+  const weather = await getCurrentTemperature(place.latitude, place.longitude, httpClient);
+
+  return {
+    place,
+    weather
+  };
+}
+
 async function fetchWeatherByCity(city) {
   setStatus("Buscando dados...");
-  resultSection.classList.add("hidden");
+  if (resultSection) {
+    resultSection.classList.add("hidden");
+  }
 
   try {
-    const place = await getCoordinatesByCity(city);
-    const weather = await getCurrentTemperature(place.latitude, place.longitude);
+    const { place, weather } = await fetchWeatherData(city);
 
-    cityName.textContent = place.name;
-    temperature.textContent = Math.round(weather.temperature);
-    weatherDescription.textContent = codeToDescription(weather.weatherCode);
-    weatherIcon.className = `wi ${codeToIconClass(weather.weatherCode, weather.isDay)}`;
-    queryDatetime.textContent = `Consulta realizada em ${formatFullDate()}`;
+    if (cityName) {
+      cityName.textContent = place.name;
+    }
+    if (temperature) {
+      temperature.textContent = Math.round(weather.temperature);
+    }
+    if (weatherDescription) {
+      weatherDescription.textContent = codeToDescription(weather.weatherCode);
+    }
+    if (weatherIcon) {
+      weatherIcon.className = `wi ${codeToIconClass(weather.weatherCode, weather.isDay)}`;
+    }
+    if (queryDatetime) {
+      queryDatetime.textContent = `Consulta realizada em ${formatFullDate()}`;
+    }
     applyThemeByHour(weather.isDay);
 
-    resultSection.classList.remove("hidden");
+    if (resultSection) {
+      resultSection.classList.remove("hidden");
+    }
     setStatus("Dados carregados com sucesso.");
   } catch (error) {
     const message = error.message || "Nao foi possivel buscar o clima.";
-    const type = message === "Cidade nao encontrada." ? "status-error" : "";
+    const type = (message === "Cidade nao encontrada." || message === "Digite uma cidade valida.") ? "status-error" : "";
     setStatus(message, type);
   }
 }
 
-form.addEventListener("submit", (event) => {
-  event.preventDefault();
+if (form && cityInput) {
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    fetchWeatherByCity(cityInput.value);
+  });
+}
 
-  const city = cityInput.value.trim();
-  if (!city) {
-    setStatus("Digite uma cidade valida.", "status-error");
-    return;
-  }
-
-  fetchWeatherByCity(city);
-});
+if (typeof module !== "undefined" && module.exports) {
+  module.exports = {
+    validateCityInput,
+    codeToDescription,
+    codeToIconClass,
+    formatFullDate,
+    getCoordinatesByCity,
+    getCurrentTemperature,
+    fetchWeatherData,
+    toNetworkErrorMessage
+  };
+}
