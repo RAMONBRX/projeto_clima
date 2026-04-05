@@ -1,19 +1,30 @@
 # Projeto Clima
 
-Aplicacao de previsao do tempo desenvolvida com HTML, CSS e JavaScript puro, usando a Open-Meteo para geocodificacao e previsao climatica.
+Aplicacao de previsao do tempo desenvolvida com HTML, CSS e JavaScript puro, consumindo a Open-Meteo para geocodificacao e previsao climatica.
 
-## Objetivo
+## Descricao
 
-Permitir que o usuario pesquise uma cidade, consulte os dados climáticos e visualize:
+O usuario pesquisa uma cidade e visualiza os dados meteorologicos mais relevantes em uma interface simples, responsiva e com tratamento de erro. A aplicacao inclui cache local com expiracao, tema dinamico e alertas de privacidade e licenciamento.
 
-- nome da cidade
-- temperatura maxima e minima em Celsius
-- descricao do clima
-- data e hora completa da consulta
-- icone visual do clima
-- tema dinamico de acordo com o horario
-- cache temporario de consultas meteorologicas
-- variaveis meteorologicas adicionais (umidade, vento e precipitacao)
+## Funcionalidades
+
+- Busca por nome de cidade.
+- Consulta de latitude e longitude via Open-Meteo Geocoding API.
+- Consulta de temperatura maxima e minima, codigo do clima, indicador dia/noite, umidade, velocidade do vento e precipitacao via Open-Meteo Forecast API.
+- Descricao legivel do clima em portugues.
+- Icones meteorologicos via Weather Icons.
+- Tema claro ou escuro dinamico conforme o horario da consulta.
+- Cache temporario com validade de 15 minutos para evitar requisicoes repetidas da mesma cidade.
+- Tratamento de erro para cidade invalida, falha de API, timeout, limite excedido e JSON invalido.
+
+## Tecnologias
+
+- HTML5
+- CSS3
+- JavaScript puro
+- Jest
+- Open-Meteo API
+- Weather Icons
 
 ## Estrutura do projeto
 
@@ -22,25 +33,16 @@ Permitir que o usuario pesquise uma cidade, consulte os dados climáticos e visu
 - [assets/js/api.js](assets/js/api.js)
 - [tests/api.test.js](tests/api.test.js)
 - [tests/e2e/api.e2e.test.js](tests/e2e/api.e2e.test.js)
-- [docs](docs)
+- [LICENSE](LICENSE)
+- [NOTICE.md](NOTICE.md)
 
-## Funcionalidades implementadas
+## Como executar
 
-- Busca por nome de cidade
-- Consulta da latitude e longitude via Open-Meteo Geocoding API
-- Consulta de temperatura maxima/minima, codigo do clima e indicador dia/noite via Open-Meteo Forecast API
-- Descricao legivel do clima em portugues
-- Icones meteorologicos via Weather Icons
-- Tema claro/escuro dinamico conforme o horario da consulta
-- Cache temporario com validade de 15 minutos para evitar requisicoes repetidas da mesma cidade
-- Exibicao de umidade relativa do ar, velocidade do vento e precipitacao atual
-- Tratamento de erro para cidade invalida, falha da API, timeout, limite excedido e JSON invalido
+Abra o arquivo [index.html](index.html) no navegador ou sirva o projeto com um servidor local.
 
 ## Testes
 
 ### Testes unitarios
-
-Executar com:
 
 ```bash
 npm test
@@ -48,23 +50,55 @@ npm test
 
 ### Testes E2E
 
-Executar com:
-
 ```bash
 npm run test:e2e
 ```
 
-## Principais APIs utilizadas
+## Privacidade e seguranca
 
-- Open-Meteo Geocoding API
-- Open-Meteo Forecast API
+### Alertas exibidos na aplicacao
 
-Nao e necessario usar chave de API.
+- O aviso de privacidade informa que a cidade pesquisada e o cache temporario permanecem apenas no navegador.
+- O aviso de licenciamento indica que o projeto usa componentes de terceiros e aponta para o arquivo NOTICE.md.
 
-## Como executar o projeto
+### Auditoria resumida
 
-Abra o arquivo [index.html](index.html) no navegador ou sirva os arquivos estaticos com um servidor local.
+- O projeto nao usa chaves de API, o que reduz o risco de vazamento de credenciais.
+- Os dados gravados em localStorage sao limitados ao cache da consulta meteorologica e expiram em 15 minutos.
+- A aplicacao foi reforcada com uma Content Security Policy para restringir origens permitidas para scripts, estilos, conexoes e fontes.
+- A comunicacao com APIs externas ocorre via HTTPS.
+
+### Riscos identificados e mitigacoes
+
+- Cache local pode ser lido por qualquer script no mesmo navegador, entao ele armazena apenas dados publicos da consulta.
+- Dependencias externas, como a CDN de Weather Icons, representam risco de disponibilidade e manutencao; por isso foram documentadas no NOTICE.md.
+- A aplicacao depende de terceiros para geocodificacao e previsao, entao eventuais mudancas de contrato ou indisponibilidade sao tratadas com mensagens de erro.
+
+### Recomendacoes para producao
+
+- Servir a aplicacao somente por HTTPS.
+- Manter a CSP ativa e revisa-la sempre que novas origens externas forem adicionadas.
+- Evitar armazenar dados pessoais ou sensiveis no navegador.
+- Revisar periodicamente as dependencias e os servicos externos consumidos.
+
+## Licenciamento e conformidade
+
+### Licenca do projeto
+
+O codigo deste repositorio esta disponibilizado sob licenca MIT. Consulte o arquivo [LICENSE](LICENSE) para o texto completo em ingles e portugues.
+
+### Dependencias e atribuicoes
+
+- Jest: licenca MIT.
+- Weather Icons: projeto de terceiros com atribuicoes especificas para icones, codigo e documentacao.
+- Open-Meteo: API publica utilizada para geocodificacao e previsao climatica.
+
+### Avaliacao de compatibilidade
+
+- A licenca MIT de Jest e compativel com uso educacional e comercial.
+- O uso da API Open-Meteo nao adiciona uma dependencia de software, mas exige respeito aos termos de uso do servico.
+- O uso de Weather Icons requer manutencao da atribuicao documentada no NOTICE.md.
 
 ## Branch de trabalho
 
-Esta etapa foi organizada na branch `05_nova_feature`.
+Esta etapa foi organizada na branch `06_etica_seguranca`.

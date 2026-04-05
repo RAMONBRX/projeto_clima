@@ -3,6 +3,10 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; connect-src 'self' https://geocoding-api.open-meteo.com https://api.open-meteo.com; style-src 'self' https://cdnjs.cloudflare.com; font-src 'self' https://cdnjs.cloudflare.com data:; img-src 'self' data:; script-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'"
+    />
     <title>Previsao do Tempo</title>
     <link
       rel="stylesheet"
@@ -43,6 +47,17 @@
         </div>
       </section>
     </main>
+
+    <footer class="page-footer" aria-label="Avisos de privacidade e licenciamento">
+      <p class="notice-item notice-privacy">
+        <span class="notice-icon" aria-hidden="true">🔒</span>
+        Esta aplicacao nao coleta, armazena ou compartilha dados pessoais. As buscas sao processadas em tempo real e nao sao registradas.
+      </p>
+      <p class="notice-item notice-license">
+        <span class="notice-icon" aria-hidden="true">📊</span>
+        Dados meteorologicos fornecidos por <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Open-Meteo.com</a> sob licenca <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a>
+      </p>
+    </footer>
 
     <script src="assets/js/api.js"></script>
   </body>
