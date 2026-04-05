@@ -1,3 +1,8 @@
+/**
+ * @fileoverview Servico de clima baseado na API Open-Meteo, com suporte a busca por cidade,
+ * consulta de temperatura atual, descricao do clima, tema dinamico e tratamento de erros.
+ */
+
 const hasDocument = typeof document !== "undefined";
 
 const form = hasDocument ? document.getElementById("weather-form") : null;
@@ -10,6 +15,13 @@ const weatherDescription = hasDocument ? document.getElementById("weather-descri
 const weatherIcon = hasDocument ? document.getElementById("weather-icon") : null;
 const temperature = hasDocument ? document.getElementById("temperature") : null;
 
+/**
+ * Atualiza a mensagem de status exibida na interface.
+ *
+ * @param {string} message - Texto que sera exibido ao usuario.
+ * @param {string} [type=""] - Classe visual opcional para destacar o status.
+ * @returns {void}
+ */
 function setStatus(message, type = "") {
   if (!statusText) {
     return;
@@ -19,6 +31,13 @@ function setStatus(message, type = "") {
   statusText.className = `status ${type}`.trim();
 }
 
+/**
+ * Valida a entrada da cidade antes da consulta.
+ *
+ * @param {string} city - Nome digitado pelo usuario.
+ * @returns {string} Nome da cidade normalizado.
+ * @throws {Error} Quando a entrada estiver vazia ou invalidada.
+ */
 function validateCityInput(city) {
   const normalized = (city || "").trim();
   if (!normalized) {
@@ -28,6 +47,12 @@ function validateCityInput(city) {
   return normalized;
 }
 
+/**
+ * Converte um codigo meteorologico da Open-Meteo em uma descricao legivel.
+ *
+ * @param {number} code - Codigo meteorologico retornado pela API.
+ * @returns {string} Descricao em portugues.
+ */
 function codeToDescription(code) {
   const map = {
     0: "Ceu limpo",
@@ -63,6 +88,13 @@ function codeToDescription(code) {
   return map[code] || "Clima variavel";
 }
 
+/**
+ * Converte um codigo meteorologico em uma classe do Weather Icons.
+ *
+ * @param {number} code - Codigo meteorologico retornado pela API.
+ * @param {boolean} isDay - Indica se a consulta ocorreu durante o dia.
+ * @returns {string} Classe CSS do icone correspondente.
+ */
 function codeToIconClass(code, isDay) {
   if (code === 0) {
     return isDay ? "wi-day-sunny" : "wi-night-clear";
@@ -95,6 +127,12 @@ function codeToIconClass(code, isDay) {
   return "wi-cloudy";
 }
 
+/**
+ * Formata a data e hora atual no padrao pt-BR.
+ *
+ * @param {Date} [date=new Date()] - Data que sera formatada.
+ * @returns {string} Data e hora formatadas.
+ */
 function formatFullDate(date = new Date()) {
   return new Intl.DateTimeFormat("pt-BR", {
     weekday: "long",
@@ -107,6 +145,12 @@ function formatFullDate(date = new Date()) {
   }).format(date);
 }
 
+/**
+ * Aplica o tema visual da pagina de acordo com o horario informado.
+ *
+ * @param {boolean} isDay - Indica se a interface deve usar tema claro.
+ * @returns {void}
+ */
 function applyThemeByHour(isDay) {
   if (!hasDocument) {
     return;
@@ -116,6 +160,13 @@ function applyThemeByHour(isDay) {
   document.body.classList.add(isDay ? "day-theme" : "night-theme");
 }
 
+/**
+ * Traduz falhas de rede ou timeout para mensagens amigaveis ao usuario.
+ *
+ * @param {Error} error - Erro original capturado.
+ * @param {string} fallbackMessage - Mensagem padrao para o caso geral.
+ * @returns {string} Mensagem preparada para exibição.
+ */
 function toNetworkErrorMessage(error, fallbackMessage) {
   if (error && error.name === "AbortError") {
     return "Tempo limite da requisicao excedido.";
@@ -124,6 +175,14 @@ function toNetworkErrorMessage(error, fallbackMessage) {
   return fallbackMessage;
 }
 
+/**
+ * Consulta a API de geocodificacao da Open-Meteo e retorna as coordenadas da cidade.
+ *
+ * @param {string} city - Nome da cidade informado pelo usuario.
+ * @param {Function} [httpClient=fetch] - Funcao de requisicao HTTP injetavel para testes.
+ * @returns {Promise<{latitude:number, longitude:number, name:string}>} Coordenadas e nome formatado.
+ * @throws {Error} Quando a cidade for invalida, nao existir ou a API falhar.
+ */
 async function getCoordinatesByCity(city, httpClient = fetch) {
   const normalizedCity = validateCityInput(city);
   const geocodingUrl = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(normalizedCity)}&count=1&language=pt&format=json`;
@@ -168,6 +227,15 @@ async function getCoordinatesByCity(city, httpClient = fetch) {
   };
 }
 
+/**
+ * Consulta a API de previsao da Open-Meteo para obter os dados climáticos atuais.
+ *
+ * @param {number} latitude - Latitude da localizacao.
+ * @param {number} longitude - Longitude da localizacao.
+ * @param {Function} [httpClient=fetch] - Funcao de requisicao HTTP injetavel para testes.
+ * @returns {Promise<{temperature:number, weatherCode:number, isDay:boolean}>} Dados do clima atual.
+ * @throws {Error} Quando a API falhar, a resposta for invalida ou a rede estiver indisponivel.
+ */
 async function getCurrentTemperature(latitude, longitude, httpClient = fetch) {
   const forecastUrl = `https://api.open-meteo.com/v1/forecast?latitude=${latitude}&longitude=${longitude}&current=temperature_2m,weather_code,is_day`;
   let response;
@@ -209,6 +277,14 @@ async function getCurrentTemperature(latitude, longitude, httpClient = fetch) {
   };
 }
 
+/**
+ * Executa o fluxo completo da consulta de clima: geocodificacao e previsao atual.
+ *
+ * @param {string} city - Nome da cidade informado pelo usuario.
+ * @param {Function} [httpClient=fetch] - Funcao de requisicao HTTP injetavel para testes.
+ * @returns {Promise<{place:{latitude:number, longitude:number, name:string}, weather:{temperature:number, weatherCode:number, isDay:boolean}}>} Resultado consolidado da consulta.
+ * @throws {Error} Quando qualquer etapa do fluxo falhar.
+ */
 async function fetchWeatherData(city, httpClient = fetch) {
   const place = await getCoordinatesByCity(city, httpClient);
   const weather = await getCurrentTemperature(place.latitude, place.longitude, httpClient);
@@ -219,6 +295,12 @@ async function fetchWeatherData(city, httpClient = fetch) {
   };
 }
 
+/**
+ * Atualiza a interface com os dados climáticos de uma cidade.
+ *
+ * @param {string} city - Nome da cidade pesquisada.
+ * @returns {Promise<void>}
+ */
 async function fetchWeatherByCity(city) {
   setStatus("Buscando dados...");
   if (resultSection) {
