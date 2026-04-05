@@ -7,11 +7,13 @@ Aplicacao de previsao do tempo desenvolvida com HTML, CSS e JavaScript puro, usa
 Permitir que o usuario pesquise uma cidade, consulte os dados climáticos e visualize:
 
 - nome da cidade
-- temperatura atual em Celsius
+- temperatura maxima e minima em Celsius
 - descricao do clima
 - data e hora completa da consulta
 - icone visual do clima
 - tema dinamico de acordo com o horario
+- cache temporario de consultas meteorologicas
+- variaveis meteorologicas adicionais (umidade, vento e precipitacao)
 
 ## Estrutura do projeto
 
@@ -26,10 +28,12 @@ Permitir que o usuario pesquise uma cidade, consulte os dados climáticos e visu
 
 - Busca por nome de cidade
 - Consulta da latitude e longitude via Open-Meteo Geocoding API
-- Consulta da temperatura atual, codigo do clima e indicador dia/noite via Open-Meteo Forecast API
+- Consulta de temperatura maxima/minima, codigo do clima e indicador dia/noite via Open-Meteo Forecast API
 - Descricao legivel do clima em portugues
 - Icones meteorologicos via Weather Icons
 - Tema claro/escuro dinamico conforme o horario da consulta
+- Cache temporario com validade de 15 minutos para evitar requisicoes repetidas da mesma cidade
+- Exibicao de umidade relativa do ar, velocidade do vento e precipitacao atual
 - Tratamento de erro para cidade invalida, falha da API, timeout, limite excedido e JSON invalido
 
 ## Testes
@@ -63,4 +67,4 @@ Abra o arquivo [index.html](index.html) no navegador ou sirva os arquivos estati
 
 ## Branch de trabalho
 
-Esta etapa foi organizada na branch `04_doc_review`.
+Esta etapa foi organizada na branch `05_nova_feature`.

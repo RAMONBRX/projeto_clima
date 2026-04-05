@@ -13,7 +13,137 @@ const cityName = hasDocument ? document.getElementById("city-name") : null;
 const queryDatetime = hasDocument ? document.getElementById("query-datetime") : null;
 const weatherDescription = hasDocument ? document.getElementById("weather-description") : null;
 const weatherIcon = hasDocument ? document.getElementById("weather-icon") : null;
-const temperature = hasDocument ? document.getElementById("temperature") : null;
+const maxTemperature = hasDocument ? document.getElementById("max-temperature") : null;
+const minTemperature = hasDocument ? document.getElementById("min-temperature") : null;
+const humidity = hasDocument ? document.getElementById("humidity") : null;
+const windSpeed = hasDocument ? document.getElementById("wind-speed") : null;
+const precipitation = hasDocument ? document.getElementById("precipitation") : null;
+
+const CACHE_TTL_MS = 15 * 60 * 1000;
+
+/**
+ * Retorna uma instancia de storage quando disponivel.
+ *
+ * @returns {Storage|null} LocalStorage quando a plataforma permitir, ou null.
+ */
+function getStorage() {
+  if (!hasDocument) {
+    return null;
+  }
+
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Gera a chave usada para armazenar o cache de uma cidade.
+ *
+ * @param {string} city - Nome da cidade.
+ * @returns {string} Chave de cache normalizada.
+ */
+function getCacheKey(city) {
+  return `weather-cache:${validateCityInput(city).toLowerCase()}`;
+}
+
+/**
+ * Valida se o payload do cache possui o formato esperado da versao atual.
+ *
+ * @param {Object} cached - Conteudo parseado do cache.
+ * @returns {boolean} Indica se o cache e compativel com o contrato atual.
+ */
+function isValidCachedPayload(cached) {
+  if (!cached || typeof cached !== "object") {
+    return false;
+  }
+
+  if (!cached.place || typeof cached.place.name !== "string") {
+    return false;
+  }
+
+  if (!cached.weather || typeof cached.weather !== "object") {
+    return false;
+  }
+
+  const weather = cached.weather;
+  return (
+    typeof weather.maxTemperature === "number" &&
+    typeof weather.minTemperature === "number" &&
+    typeof weather.weatherCode === "number" &&
+    typeof weather.isDay === "boolean" &&
+    typeof weather.humidity === "number" &&
+    typeof weather.windSpeed === "number" &&
+    typeof weather.precipitation === "number"
+  );
+}
+
+/**
+ * Lê um cache valido para a cidade informada.
+ *
+ * @param {string} city - Nome da cidade pesquisada.
+ * @param {Storage|null} [storage=getStorage()] - Storage injetavel para testes.
+ * @param {number} [now=Date.now()] - Timestamp atual para validar a expiração.
+ * @returns {{place:Object, weather:Object, cachedAt:number}|null} Dados em cache ou null.
+ */
+function readCachedWeather(city, storage = getStorage(), now = Date.now()) {
+  if (!storage) {
+    return null;
+  }
+
+  const key = getCacheKey(city);
+
+  try {
+    const raw = storage.getItem(key);
+    if (!raw) {
+      return null;
+    }
+
+    const cached = JSON.parse(raw);
+    if (!cached || typeof cached.cachedAt !== "number" || !isValidCachedPayload(cached)) {
+      storage.removeItem(key);
+      return null;
+    }
+
+    if (now - cached.cachedAt > CACHE_TTL_MS) {
+      storage.removeItem(key);
+      return null;
+    }
+
+    return cached;
+  } catch {
+    storage.removeItem(key);
+    return null;
+  }
+}
+
+/**
+ * Salva em cache os dados climáticos da cidade.
+ *
+ * @param {string} city - Nome da cidade.
+ * @param {{place:Object, weather:Object}} payload - Resultado a ser salvo.
+ * @param {Storage|null} [storage=getStorage()] - Storage injetavel para testes.
+ * @param {number} [now=Date.now()] - Timestamp atual do salvamento.
+ * @returns {void}
+ */
+function saveCachedWeather(city, payload, storage = getStorage(), now = Date.now()) {
+  if (!storage) {
+    return;
+  }
+
+  try {
+    storage.setItem(
+      getCacheKey(city),
+      JSON.stringify({
+        ...payload,
+        cachedAt: now
+      })
+    );
+  } catch {
+    // Ignora falhas de storage para nao quebrar o fluxo principal.
+  }
+}
 
 /**
  * Atualiza a mensagem de status exibida na interface.
@@ -233,11 +363,11 @@ async function getCoordinatesByCity(city, httpClient = fetch) {
  * @param {number} latitude - Latitude da localizacao.
  * @param {number} longitude - Longitude da localizacao.
  * @param {Function} [httpClient=fetch] - Funcao de requisicao HTTP injetavel para testes.
- * @returns {Promise<{temperature:number, weatherCode:number, isDay:boolean}>} Dados do clima atual.
+ * @returns {Promise<{maxTemperature:number, minTemperature:number, weatherCode:number, isDay:boolean, humidity:number, windSpeed:number, precipitation:number}>} Dados do clima atual.
  * @throws {Error} Quando a API falhar, a resposta for invalida ou a rede estiver indisponivel.
  */
 async function getCurrentTemperature(latitude, longitude, httpClient = fetch) {
-  const forecastUrl = `https://api.open-meteo.com/v1/forecast?latitude=${latitude}&longitude=${longitude}&current=temperature_2m,weather_code,is_day`;
+  const forecastUrl = `https://api.open-meteo.com/v1/forecast?latitude=${latitude}&longitude=${longitude}&current=weather_code,is_day,relative_humidity_2m,wind_speed_10m,precipitation&daily=temperature_2m_max,temperature_2m_min&forecast_days=1`;
   let response;
 
   try {
@@ -262,18 +392,38 @@ async function getCurrentTemperature(latitude, longitude, httpClient = fetch) {
     throw new Error("Resposta invalida da API de previsao.");
   }
 
-  if (!data.current || typeof data.current.temperature_2m !== "number") {
-    throw new Error("Temperatura indisponivel.");
+  if (!data.daily || !Array.isArray(data.daily.temperature_2m_max) || typeof data.daily.temperature_2m_max[0] !== "number") {
+    throw new Error("Temperatura maxima indisponivel.");
+  }
+
+  if (!data.daily || !Array.isArray(data.daily.temperature_2m_min) || typeof data.daily.temperature_2m_min[0] !== "number") {
+    throw new Error("Temperatura minima indisponivel.");
   }
 
   if (typeof data.current.weather_code !== "number") {
     throw new Error("Descricao do clima indisponivel.");
   }
 
+  if (typeof data.current.relative_humidity_2m !== "number") {
+    throw new Error("Umidade indisponivel.");
+  }
+
+  if (typeof data.current.wind_speed_10m !== "number") {
+    throw new Error("Velocidade do vento indisponivel.");
+  }
+
+  if (typeof data.current.precipitation !== "number") {
+    throw new Error("Precipitacao indisponivel.");
+  }
+
   return {
-    temperature: data.current.temperature_2m,
+    maxTemperature: data.daily.temperature_2m_max[0],
+    minTemperature: data.daily.temperature_2m_min[0],
     weatherCode: data.current.weather_code,
-    isDay: data.current.is_day === 1
+    isDay: data.current.is_day === 1,
+    humidity: data.current.relative_humidity_2m,
+    windSpeed: data.current.wind_speed_10m,
+    precipitation: data.current.precipitation
   };
 }
 
@@ -282,16 +432,35 @@ async function getCurrentTemperature(latitude, longitude, httpClient = fetch) {
  *
  * @param {string} city - Nome da cidade informado pelo usuario.
  * @param {Function} [httpClient=fetch] - Funcao de requisicao HTTP injetavel para testes.
+ * @param {Storage|null} [storage=getStorage()] - Storage injetavel para testes.
+ * @param {number} [now=Date.now()] - Timestamp atual usado para validar o cache.
  * @returns {Promise<{place:{latitude:number, longitude:number, name:string}, weather:{temperature:number, weatherCode:number, isDay:boolean}}>} Resultado consolidado da consulta.
  * @throws {Error} Quando qualquer etapa do fluxo falhar.
  */
-async function fetchWeatherData(city, httpClient = fetch) {
+async function fetchWeatherData(city, httpClient = fetch, storage = getStorage(), now = Date.now()) {
+  const cached = readCachedWeather(city, storage, now);
+  if (cached) {
+    return {
+      place: cached.place,
+      weather: cached.weather,
+      cached: true
+    };
+  }
+
   const place = await getCoordinatesByCity(city, httpClient);
   const weather = await getCurrentTemperature(place.latitude, place.longitude, httpClient);
+  const result = {
+    place,
+    weather,
+    cached: false
+  };
+
+  saveCachedWeather(city, result, storage, now);
 
   return {
     place,
-    weather
+    weather,
+    cached: false
   };
 }
 
@@ -308,13 +477,25 @@ async function fetchWeatherByCity(city) {
   }
 
   try {
-    const { place, weather } = await fetchWeatherData(city);
+    const { place, weather, cached } = await fetchWeatherData(city);
 
     if (cityName) {
       cityName.textContent = place.name;
     }
-    if (temperature) {
-      temperature.textContent = Math.round(weather.temperature);
+    if (maxTemperature) {
+      maxTemperature.textContent = Math.round(weather.maxTemperature);
+    }
+    if (minTemperature) {
+      minTemperature.textContent = Math.round(weather.minTemperature);
+    }
+    if (humidity) {
+      humidity.textContent = Math.round(weather.humidity);
+    }
+    if (windSpeed) {
+      windSpeed.textContent = Math.round(weather.windSpeed);
+    }
+    if (precipitation) {
+      precipitation.textContent = weather.precipitation.toFixed(1);
     }
     if (weatherDescription) {
       weatherDescription.textContent = codeToDescription(weather.weatherCode);
@@ -323,14 +504,14 @@ async function fetchWeatherByCity(city) {
       weatherIcon.className = `wi ${codeToIconClass(weather.weatherCode, weather.isDay)}`;
     }
     if (queryDatetime) {
-      queryDatetime.textContent = `Consulta realizada em ${formatFullDate()}`;
+      queryDatetime.textContent = `${formatFullDate()}`;
     }
     applyThemeByHour(weather.isDay);
 
     if (resultSection) {
       resultSection.classList.remove("hidden");
     }
-    setStatus("Dados carregados com sucesso.");
+    setStatus(cached ? "Dados carregados do cache." : "Dados carregados com sucesso.");
   } catch (error) {
     const message = error.message || "Nao foi possivel buscar o clima.";
     const type = (message === "Cidade nao encontrada." || message === "Digite uma cidade valida.") ? "status-error" : "";
@@ -354,6 +535,11 @@ if (typeof module !== "undefined" && module.exports) {
     getCoordinatesByCity,
     getCurrentTemperature,
     fetchWeatherData,
+    getStorage,
+    getCacheKey,
+    readCachedWeather,
+    saveCachedWeather,
+    isValidCachedPayload,
     toNetworkErrorMessage
   };
 }

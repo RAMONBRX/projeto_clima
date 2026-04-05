@@ -39,20 +39,28 @@ describe("E2E - Open-Meteo (API real)", () => {
         longitude: expect.any(Number)
       },
       weather: {
-        temperature: expect.any(Number),
+        maxTemperature: expect.any(Number),
+        minTemperature: expect.any(Number),
         weatherCode: expect.any(Number),
-        isDay: expect.any(Boolean)
+        isDay: expect.any(Boolean),
+        humidity: expect.any(Number),
+        windSpeed: expect.any(Number),
+        precipitation: expect.any(Number)
       }
     });
   });
 
-  test("Consulta por coordenadas validas retorna temperatura e codigo do clima", async () => {
+  test("Consulta por coordenadas validas retorna maxima/minima e codigo do clima", async () => {
     const weather = await getCurrentTemperature(-22.8832, -43.1034);
 
     expect(weather).toBeDefined();
-    expect(Object.keys(weather)).toHaveLength(3);
-    expect(typeof weather.temperature).toBe("number");
+    expect(Object.keys(weather)).toHaveLength(7);
+    expect(typeof weather.maxTemperature).toBe("number");
+    expect(typeof weather.minTemperature).toBe("number");
     expect(typeof weather.weatherCode).toBe("number");
     expect(typeof weather.isDay).toBe("boolean");
+    expect(typeof weather.humidity).toBe("number");
+    expect(typeof weather.windSpeed).toBe("number");
+    expect(typeof weather.precipitation).toBe("number");
   });
 });
